@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TestPlatform — Onlayn test tizimi</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="navbar" id="navbar"></div>
+
+  <div class="container">
+    <div class="hero">
+      <h1>Bilimingizni sinab ko'ring ✦</h1>
+      <p class="subtitle">Istalgan mavzu bo'yicha test topshiring va natijangizni darhol oling.</p>
+      <div class="search-box"><input type="text" id="categorySearchInput" placeholder="Kategoriya qidirish..." /></div>
+      <div class="hero-stats" id="heroStats"></div>
+    </div>
+
+    <div id="categoryGrid" class="category-grid">
+      <div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    renderNavbar();
+
+    const CATEGORY_PALETTE = [
+      'linear-gradient(135deg, #6366f1, #8b5cf6)',
+      'linear-gradient(135deg, #06b6d4, #3b82f6)',
+      'linear-gradient(135deg, #f59e0b, #ef4444)',
+      'linear-gradient(135deg, #10b981, #06b6d4)',
+      'linear-gradient(135deg, #ec4899, #f43f5e)',
+      'linear-gradient(135deg, #8b5cf6, #d946ef)',
+    ];
+    const CATEGORY_ICONS = ['📘', '🚦', '🧮', '🌍', '💡', '🔬', '📚', '🎯'];
+    function iconFor(id) { return CATEGORY_ICONS[id % CATEGORY_ICONS.length]; }
+    function colorFor(id) { return CATEGORY_PALETTE[id % CATEGORY_PALETTE.length]; }
+
+    function difficultyBadge(passPct) {
+      if (passPct <= 50) return '<span class="difficulty-badge easy">🟢 Oson</span>';
+      if (passPct <= 75) return '<span class="difficulty-badge medium">🟡 O\'rta</span>';
+      return '<span class="difficulty-badge hard">🔴 Qiyin</span>';
+    }
+
+    let allCategories = [];
+    const TIER_RANK = { regular: 0, pro: 1, vip: 2 };
+    const TIER_TAG = {
+      pro: '<span class="difficulty-badge badge passed">⭐ PRO</span>',
+      vip: '<span class="difficulty-badge badge vip-tier">💎 VIP</span>',
+    };
+
+    function userTierRank() {
+      const user = getUser();
+      const tier = user ? (user.status || 'regular') : 'regular';
+      return TIER_RANK[tier] ?? 0;
+    }
+
+    function renderCategories(categories) {
+      const grid = document.getElementById('categoryGrid');
+      if (categories.length === 0) {
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <div class="icon">🔍</div>
+            <p>Hech narsa topilmadi.</p>
+          </div>`;
+        return;
+      }
+      const myRank = userTierRank();
+      grid.innerHTML = categories.map(cat => {
+        const requiredTier = cat.required_tier || 'regular';
+        const locked = (TIER_RANK[requiredTier] ?? 0) > myRank;
+        return `
+        <div class="card category-card" style="--accent: ${colorFor(cat.id)}; ${locked ? 'opacity:0.85;' : ''}">
+          <div class="category-icon" style="background: ${colorFor(cat.id)};">${iconFor(cat.id)}</div>
+          <h3>${cat.name} ${TIER_TAG[requiredTier] || ''}</h3>
+          <p>${cat.description || ''}</p>
+          <div style="margin: 8px 0;">${difficultyBadge(cat.pass_percentage)}</div>
+          <div class="meta">
+            <span>📝 ${cat.question_count} ta savol</span>
+            <span>⏱ ${Math.round(cat.time_limit_seconds / 60)} daqiqa</span>
+          </div>
+          ${locked
+            ? `<a class="btn secondary full" href="profile.html">🔒 ${requiredTier.toUpperCase()} tarifi kerak</a>`
+            : `<a class="btn full" href="test.html?category_id=${cat.id}">Testni boshlash →</a>`
+          }
+        </div>
+      `;
+      }).join('');
+    }
+
+    async function loadCategories() {
+      const grid = document.getElementById('categoryGrid');
+      const heroStats = document.getElementById('heroStats');
+      try {
+        allCategories = await apiRequest('/categories');
+        const totalQuestions = allCategories.reduce((sum, c) => sum + c.question_count, 0);
+        heroStats.innerHTML = `
+          <div class="hero-stat"><div class="hs-value">${allCategories.length}</div><div class="hs-label">Kategoriya</div></div>
+          <div class="hero-stat"><div class="hs-value">${totalQuestions}</div><div class="hs-label">Savol</div></div>
+        `;
+        if (allCategories.length === 0) {
+          grid.innerHTML = `
+            <div class="empty-state" style="grid-column:1/-1;">
+              <div class="icon">📭</div>
+              <p>Hozircha testlar mavjud emas.</p>
+            </div>`;
+          return;
+        }
+        renderCategories(allCategories);
+      } catch (err) {
+        grid.innerHTML = `<p class="error-msg">${err.message}</p>`;
+      }
+    }
+
+    document.getElementById('categorySearchInput').addEventListener('input', (e) => {
+      const q = e.target.value.toLowerCase();
+      renderCategories(allCategories.filter(c => c.name.toLowerCase().includes(q)));
+    });
+
+    loadCategories();
+  </script>
+</body>
+</html>

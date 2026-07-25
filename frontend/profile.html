@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Profil — TestPlatform</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="navbar" id="navbar"></div>
+
+  <div class="container">
+    <h1>Profil va Sozlamalar</h1>
+    <p class="subtitle">Shaxsiy ma'lumotlaringiz va tarif rejangiz</p>
+
+    <!-- Shaxsiy ma'lumotlar card -->
+    <div class="card">
+      <h2>Shaxsiy ma'lumotlar</h2>
+      <form id="profileForm" style="margin-top: 16px;">
+        <div class="form-row">
+          <div class="field">
+            <label>Ism va Familiya</label>
+            <input type="text" id="fullNameInput" required />
+          </div>
+          <div class="field">
+            <label>Email</label>
+            <input type="email" id="emailDisplay" readonly disabled style="opacity: 0.65; cursor: not-allowed;" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Yosh</label>
+            <input type="number" id="ageInput" min="5" max="120" placeholder="Masalan: 25" />
+          </div>
+          <div class="field">
+            <label>Jins</label>
+            <select id="genderInput">
+              <option value="">Tanlanmagan</option>
+              <option value="male">Erkak</option>
+              <option value="female">Ayol</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Telefon raqami</label>
+            <input type="tel" id="phoneInput" placeholder="+998901234567" />
+          </div>
+          <div class="field">
+            <label>Telegram ID</label>
+            <input type="text" id="tgIdInput" readonly disabled style="opacity: 0.85;" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="field">
+            <label>Joriy Status</label>
+            <div style="margin-top: 8px;">
+              <span id="currentStatusBadge" class="status-pill passed">Oddiy</span>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn" id="updateProfileBtn">Ma'lumotlarni yangilash</button>
+      </form>
+    </div>
+
+    <!-- Parolni almashtirish -->
+    <div class="card">
+      <h2>Parolni almashtirish</h2>
+      <form id="passwordForm" style="margin-top: 16px;">
+        <div class="form-row">
+          <div class="field">
+            <label>Joriy parol</label>
+            <input type="password" id="currentPasswordInput" required autocomplete="current-password" />
+          </div>
+          <div class="field">
+            <label>Yangi parol</label>
+            <input type="password" id="newPasswordInput" required minlength="6" autocomplete="new-password" />
+          </div>
+        </div>
+        <p id="passwordFormMsg"></p>
+        <button type="submit" class="btn secondary" id="changePasswordBtn">Parolni yangilash</button>
+      </form>
+    </div>
+
+    <!-- Tarif rejalar -->
+    <h2>Tarif rejalari</h2>
+    <p class="subtitle" style="margin-bottom: 16px;">O'zingizga mos tarifni tanlang va qo'shimcha imkoniyatlarga ega bo'ling</p>
+    <div id="upgradeStatusBanner"></div>
+    
+    <div class="stats-grid" id="pricingGrid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); margin-bottom: 40px;">
+      <!-- Oddiy -->
+      <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 5px solid var(--text-faint);">
+        <div>
+          <h3 style="font-size: 20px; font-weight: 800;">Oddiy (Regular)</h3>
+          <div style="font-size: 24px; font-weight: 800; margin: 12px 0; color: var(--text-muted);">Bepul</div>
+          <hr style="border: 0; border-top: 1px solid var(--border); margin-bottom: 16px;" />
+          <ul style="list-style: none; padding: 0; font-size: 13.5px; line-height: 1.8; color: var(--text-muted);">
+            <li>🟢 Bepul testlarni topshirish</li>
+            <li>🟢 Asosiy natijalar va tarix</li>
+            <li style="opacity: 0.5;">🔴 Cheklangan savollar bazasi</li>
+            <li style="opacity: 0.5;">🔴 Reklamalar bo'lishi mumkin</li>
+            <li style="opacity: 0.5;">🔴 VIP/Pro materiallar yopiq</li>
+          </ul>
+        </div>
+        <button class="btn secondary full" style="margin-top: 24px;" disabled>Faol</button>
+      </div>
+
+      <!-- PRO -->
+      <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 5px solid var(--primary); position: relative;">
+        <div>
+          <div style="position: absolute; top: -14px; right: 12px; background: var(--primary); color: white; font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 99px;">TAVSIYA ETILADI</div>
+          <h3 style="font-size: 20px; font-weight: 800;">Pro</h3>
+          <div style="font-size: 24px; font-weight: 800; margin: 12px 0; color: var(--primary);" id="priceProText">30,000 UZS/oy</div>
+          <hr style="border: 0; border-top: 1px solid var(--border); margin-bottom: 16px;" />
+          <ul style="list-style: none; padding: 0; font-size: 13.5px; line-height: 1.8; color: var(--text-muted);">
+            <li>🟢 Barcha test toifalariga kirish</li>
+            <li>🟢 Reklamasiz interfeys</li>
+            <li>🟢 Kengaytirilgan statistika</li>
+            <li>🟢 Tezkor tahlil</li>
+            <li style="opacity: 0.5;">🔴 Shaxsiy mentor yordami yo'q</li>
+          </ul>
+        </div>
+        <button class="btn full" style="margin-top: 24px;" id="upgradeProBtn" onclick="requestUpgrade('pro')">So'rov yuborish</button>
+      </div>
+
+      <!-- VIP -->
+      <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; border-top: 5px solid var(--warning);">
+        <div>
+          <h3 style="font-size: 20px; font-weight: 800;">VIP</h3>
+          <div style="font-size: 24px; font-weight: 800; margin: 12px 0; color: var(--warning);" id="priceVipText">75,000 UZS/oy</div>
+          <hr style="border: 0; border-top: 1px solid var(--border); margin-bottom: 16px;" />
+          <ul style="list-style: none; padding: 0; font-size: 13.5px; line-height: 1.8; color: var(--text-muted);">
+            <li>🟢 Barcha savollar va VIP testlar</li>
+            <li>🟢 Shaxsiy mentor yordami</li>
+            <li>🟢 24/7 ustuvor qo'llab-quvvatlash</li>
+            <li>🟢 Maxsus yopiq guruhga kirish</li>
+            <li>🟢 Kamchiliklar yo'q!</li>
+          </ul>
+        </div>
+        <button class="btn full" style="margin-top: 24px; background: var(--warning); box-shadow: 0 8px 24px rgba(245, 158, 11, 0.22);" id="upgradeVipBtn" onclick="requestUpgrade('vip')">So'rov yuborish</button>
+      </div>
+    </div>
+
+    <!-- Statistikalar -->
+    <h2>Mening statistikalarim</h2>
+    <p class="subtitle">Natijalaringizga oid ko'rsatkichlar</p>
+    <div class="stats-grid" id="statsGrid">
+      <div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div>
+    </div>
+
+    <h2>Yutuqlar</h2>
+    <div class="achievements-grid" id="achievementsGrid"></div>
+
+    <h2>Kategoriyalar bo'yicha natijalar</h2>
+    <div class="card" style="padding:0;">
+      <div class="table-scroll">
+      <table class="history-table" id="categoryTable">
+        <thead>
+          <tr>
+            <th>Kategoriya</th>
+            <th>Urinishlar</th>
+            <th>O'tgan</th>
+            <th>O'rtacha foiz</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="4"><div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth();
+    renderNavbar();
+
+    const ACHIEVEMENTS = [
+      { id: 'first_test', icon: '🎯', title: 'Birinchi qadam', desc: '1-testni topshirdi', check: (s) => s.total_tests >= 1 },
+      { id: 'five_tests', icon: '📚', title: 'Tirishqoq', desc: '5 ta test topshirdi', check: (s) => s.total_tests >= 5 },
+      { id: 'ten_tests', icon: '🏋️', title: 'Chidamli', desc: '10 ta test topshirdi', check: (s) => s.total_tests >= 10 },
+      { id: 'first_pass', icon: '✅', title: "Birinchi g'alaba", desc: '1-testdan o\'tdi', check: (s) => s.total_passed >= 1 },
+      { id: 'five_pass', icon: '🏆', title: 'Ustama', desc: '5 ta testdan o\'tdi', check: (s) => s.total_passed >= 5 },
+      { id: 'high_avg', icon: '🌟', title: 'Zo\'r natija', desc: "O'rtacha 80%+ natija", check: (s) => s.avg_percentage >= 80 },
+      { id: 'perfectionist', icon: '💯', title: 'Mukammal', desc: "O'rtacha 95%+ natija", check: (s) => s.avg_percentage >= 95 },
+      { id: 'explorer', icon: '🧭', title: 'Tadqiqotchi', desc: '3+ kategoriyada sinovdan o\'tdi', check: (s) => s.by_category.length >= 3 },
+    ];
+
+    let currentUser = getUser();
+    let telegramIdDetected = null;
+
+    // Detect Telegram Web App
+    if (isTelegramWebApp()) {
+      const tgUser = getTelegramUser();
+      if (tgUser) {
+        telegramIdDetected = String(tgUser.id);
+      }
+    }
+
+    function initProfileForm() {
+      if (!currentUser) return;
+      document.getElementById('fullNameInput').value = currentUser.full_name || '';
+      document.getElementById('emailDisplay').value = currentUser.email || '';
+      document.getElementById('ageInput').value = currentUser.age ?? '';
+      document.getElementById('genderInput').value = currentUser.gender || '';
+      document.getElementById('phoneInput').value = currentUser.phone_number || '';
+
+      const tgIdDisplay = currentUser.telegram_id || (telegramIdDetected ? telegramIdDetected + " (Bog'lanishga tayyor)" : "Ulangan emas");
+      document.getElementById('tgIdInput').value = tgIdDisplay;
+
+      updateStatusUI(currentUser.status || 'regular');
+    }
+
+    function updateStatusUI(status) {
+      const badge = document.getElementById('currentStatusBadge');
+      const labels = { regular: 'ODDIY', pro: 'PRO', vip: 'VIP' };
+      badge.textContent = labels[status] || status.toUpperCase();
+      badge.className = 'status-pill';
+      badge.removeAttribute('style');
+
+      if (status === 'pro') {
+        badge.classList.add('passed');
+      } else if (status === 'vip') {
+        badge.classList.add('vip-tier');
+      } else {
+        // Regular/free tier is a neutral state, not a failure — no red here.
+        badge.style.background = 'var(--border)';
+        badge.style.color = 'var(--text-muted)';
+      }
+
+      // Update buttons
+      const proBtn = document.getElementById('upgradeProBtn');
+      const vipBtn = document.getElementById('upgradeVipBtn');
+
+      if (status === 'pro') {
+        proBtn.disabled = true;
+        proBtn.textContent = 'Joriy Tarif';
+        proBtn.className = 'btn secondary full';
+        
+        vipBtn.disabled = false;
+        vipBtn.textContent = "VIP uchun so'rov yuborish";
+        vipBtn.className = 'btn full';
+      } else if (status === 'vip') {
+        proBtn.disabled = true;
+        proBtn.textContent = "So'rov yuborish";
+        proBtn.className = 'btn full';
+        
+        vipBtn.disabled = true;
+        vipBtn.textContent = 'Joriy Tarif';
+        vipBtn.className = 'btn secondary full';
+      } else {
+        proBtn.disabled = false;
+        proBtn.textContent = "So'rov yuborish";
+        proBtn.className = 'btn full';
+        
+        vipBtn.disabled = false;
+        vipBtn.textContent = "So'rov yuborish";
+        vipBtn.className = 'btn full';
+      }
+    }
+
+    // Load price settings and stats
+    let platformSettings = {};
+    async function loadStatsAndPricing() {
+      const statsGrid = document.getElementById('statsGrid');
+      const achievementsGrid = document.getElementById('achievementsGrid');
+      const tbody = document.querySelector('#categoryTable tbody');
+      
+      try {
+        // Fetch pricing settings
+        const settings = await apiRequest('/settings');
+        platformSettings = settings;
+        if (settings.price_pro) document.getElementById('priceProText').textContent = settings.price_pro;
+        if (settings.price_vip) document.getElementById('priceVipText').textContent = settings.price_vip;
+
+        // Fetch stats
+        const stats = await apiRequest('/profile/stats');
+
+        statsGrid.innerHTML = `
+          <div class="card stat-card">
+            <div class="stat-value">${stats.total_tests}</div>
+            <div class="stat-label">Jami testlar</div>
+          </div>
+          <div class="card stat-card success">
+            <div class="stat-value">${stats.total_passed}</div>
+            <div class="stat-label">O'tgan testlar</div>
+          </div>
+          <div class="card stat-card warning">
+            <div class="stat-value">${stats.avg_percentage}%</div>
+            <div class="stat-label">O'rtacha natija</div>
+          </div>
+        `;
+
+        achievementsGrid.innerHTML = ACHIEVEMENTS.map(a => {
+          const unlocked = a.check(stats);
+          return `
+            <div class="card achievement-card ${unlocked ? '' : 'locked'}">
+              <div class="ac-icon">${a.icon}</div>
+              <div class="ac-title">${a.title}</div>
+              <div class="ac-desc">${a.desc}</div>
+            </div>
+          `;
+        }).join('');
+
+        if (stats.by_category.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="icon">📊</div><p>Hali test topshirmagansiz.</p></div></td></tr>`;
+        } else {
+          tbody.innerHTML = stats.by_category.map(c => `
+            <tr>
+              <td>${c.category_name}</td>
+              <td>${c.attempts}</td>
+              <td>${c.passed_count}</td>
+              <td>${c.avg_percentage}%</td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        statsGrid.innerHTML = `<p class="error-msg">${err.message}</p>`;
+      }
+    }
+
+    // Profile update
+    document.getElementById('profileForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fullName = document.getElementById('fullNameInput').value.trim();
+      const age = document.getElementById('ageInput').value.trim();
+      const gender = document.getElementById('genderInput').value;
+      const phone = document.getElementById('phoneInput').value.trim();
+      const btn = document.getElementById('updateProfileBtn');
+
+      if (phone && !/^\+?[0-9]{9,15}$/.test(phone)) {
+        showToast("Telefon raqami noto'g'ri formatda (masalan: +998901234567)", 'error');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Yangilanmoqda...';
+
+      try {
+        const body = { full_name: fullName, age: age || null, gender: gender || null, phone_number: phone || null };
+        // If telegram id is detected inside bot and user doesn't have it linked, link it now
+        if (telegramIdDetected && !currentUser.telegram_id) {
+          body.telegram_id = telegramIdDetected;
+        }
+
+        const data = await apiRequest('/profile/update', { method: 'POST', body });
+        currentUser = data.user;
+        setSession(localStorage.getItem('token'), currentUser);
+        showToast("Ma'lumotlar muvaffaqiyatli yangilandi!", 'success');
+        initProfileForm();
+        renderNavbar();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Ma'lumotlarni yangilash";
+      }
+    });
+
+    // Change password
+    document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const current_password = document.getElementById('currentPasswordInput').value;
+      const new_password = document.getElementById('newPasswordInput').value;
+      const btn = document.getElementById('changePasswordBtn');
+      const msg = document.getElementById('passwordFormMsg');
+      msg.className = '';
+      msg.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Yangilanmoqda...';
+
+      try {
+        await apiRequest('/profile/change-password', { method: 'POST', body: { current_password, new_password } });
+        showToast('Parol muvaffaqiyatli yangilandi!', 'success');
+        document.getElementById('passwordForm').reset();
+      } catch (err) {
+        msg.className = 'error-msg';
+        msg.textContent = err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Parolni yangilash';
+      }
+    });
+
+    // Request a Pro/VIP upgrade: show the payment card, let the user upload a receipt, then submit
+    function requestUpgrade(tariff) {
+      const price = tariff === 'pro' ? (platformSettings.price_pro || "Noma'lum") : (platformSettings.price_vip || "Noma'lum");
+      const cardNumber = platformSettings.payment_card_number || "Admin karta raqamini hali kiritmagan";
+      const cardOwner = platformSettings.payment_card_owner || '';
+      let uploadedReceiptUrl = null;
+
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-overlay';
+      overlay.innerHTML = `
+        <div class="modal-box">
+          <div class="modal-header">
+            <h2>${tariff.toUpperCase()} tarifiga o'tish</h2>
+            <button class="modal-close" data-action="close">✕</button>
+          </div>
+          <p style="color:var(--text-muted);font-size:14.5px;margin-bottom:16px;">
+            Quyidagi kartaga <strong>${price}</strong> miqdorida to'lov qiling, so'ng to'lov chekining skrinshotini yuklab, so'rovni yuboring. Administrator tekshirgach, tarifingiz avtomatik faollashadi.
+          </p>
+          <div class="card" style="background:var(--primary-light);border:1px dashed var(--primary);margin-bottom:16px;">
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:4px;">Karta raqami</div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div style="font-size:20px;font-weight:800;letter-spacing:1px;" id="cardNumberText">${cardNumber}</div>
+              <button type="button" class="btn secondary sm" id="copyCardBtn">📋 Nusxalash</button>
+            </div>
+            ${cardOwner ? `<div style="font-size:13px;color:var(--text-muted);margin-top:6px;">${cardOwner}</div>` : ''}
+          </div>
+          <form id="upgradeRequestForm">
+            <div class="field">
+              <label>To'lov chekining skrinshoti</label>
+              <input type="file" id="receiptFileInput" accept="image/*" required />
+              <div id="receiptPreviewWrap"></div>
+            </div>
+            <p id="upgradeRequestMsg"></p>
+            <div class="modal-actions">
+              <button type="button" class="btn secondary" data-action="close">Bekor qilish</button>
+              <button type="submit" class="btn" id="upgradeSubmitBtn">So'rov yuborish</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+
+      const close = () => overlay.remove();
+      overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+      overlay.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', close));
+
+      overlay.querySelector('#copyCardBtn').addEventListener('click', async () => {
+        const btn = overlay.querySelector('#copyCardBtn');
+        try {
+          await navigator.clipboard.writeText(cardNumber.replace(/\s/g, ''));
+          btn.textContent = '✅ Nusxalandi';
+          setTimeout(() => { btn.textContent = '📋 Nusxalash'; }, 1800);
+        } catch (err) {
+          showToast("Nusxalab bo'lmadi, qo'lda ko'chiring", 'error');
+        }
+      });
+
+      overlay.querySelector('#receiptFileInput').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const formData = new FormData();
+        formData.append('receipt', file);
+        const preview = overlay.querySelector('#receiptPreviewWrap');
+        preview.innerHTML = '<div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div>';
+        try {
+          const res = await fetch('/api/profile/upload-receipt', {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${getToken()}` },
+            body: formData,
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Rasm yuklashda xatolik');
+          uploadedReceiptUrl = data.url;
+          preview.innerHTML = `<img src="${data.url}" class="image-preview" />`;
+        } catch (err) {
+          preview.innerHTML = `<span class="error-msg">${err.message}</span>`;
+        }
+      });
+
+      overlay.querySelector('#upgradeRequestForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('upgradeRequestMsg');
+        if (!uploadedReceiptUrl) {
+          msg.className = 'error-msg';
+          msg.textContent = "Iltimos, to'lov chekining rasmini yuklang";
+          return;
+        }
+        const btn = document.getElementById('upgradeSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Yuborilmoqda...';
+        try {
+          await apiRequest('/profile/request-upgrade', { method: 'POST', body: { tariff, receipt_url: uploadedReceiptUrl } });
+          showToast("So'rovingiz yuborildi. Administrator tasdiqlashini kuting.", 'success');
+          close();
+          loadUpgradeStatus();
+        } catch (err) {
+          msg.className = 'error-msg';
+          msg.textContent = err.message;
+          btn.disabled = false;
+          btn.textContent = "So'rov yuborish";
+        }
+      });
+    }
+
+    // Show the state of the user's latest upgrade request (pending/approved/rejected)
+    async function loadUpgradeStatus() {
+      const banner = document.getElementById('upgradeStatusBanner');
+      const proBtn = document.getElementById('upgradeProBtn');
+      const vipBtn = document.getElementById('upgradeVipBtn');
+      try {
+        const { request } = await apiRequest('/profile/upgrade-status');
+        if (request && request.status === 'pending') {
+          banner.innerHTML = `<div class="card" style="border-left:4px solid var(--warning); margin-bottom:20px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+            <span>⏳ <strong>${request.tariff.toUpperCase()}</strong> tarifiga o'tish so'rovingiz ko'rib chiqilmoqda. Administrator tasdiqlagach, tarifingiz avtomatik faollashadi.</span>
+            <button class="btn danger sm" id="cancelUpgradeBtn">So'rovni bekor qilish</button>
+          </div>`;
+          if (proBtn) { proBtn.disabled = true; proBtn.textContent = "Ko'rib chiqilmoqda..."; }
+          if (vipBtn) { vipBtn.disabled = true; vipBtn.textContent = "Ko'rib chiqilmoqda..."; }
+          document.getElementById('cancelUpgradeBtn').addEventListener('click', cancelUpgradeRequest);
+        } else if (request && request.status === 'rejected') {
+          banner.innerHTML = `<div class="card" style="border-left:4px solid var(--danger); margin-bottom:20px;">❌ <strong>${request.tariff.toUpperCase()}</strong> tarifiga o'tish so'rovingiz rad etildi. Qayta urinib ko'rishingiz mumkin.</div>`;
+        } else {
+          banner.innerHTML = '';
+        }
+      } catch (err) {
+        // Non-critical — just skip the banner if this fails
+      }
+    }
+
+    async function cancelUpgradeRequest() {
+      const ok = await confirmDialog("So'rovingizni bekor qilmoqchimisiz?", { title: "So'rovni bekor qilish" });
+      if (!ok) return;
+      try {
+        await apiRequest('/profile/upgrade-request', { method: 'DELETE' });
+        showToast("So'rov bekor qilindi", 'success');
+        loadUpgradeStatus();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    // Initialize
+    initProfileForm();
+    loadStatsAndPricing();
+    loadUpgradeStatus();
+  </script>
+</body>
+</html>

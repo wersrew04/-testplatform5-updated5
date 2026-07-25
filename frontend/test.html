@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Test — TestPlatform</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="navbar" id="navbar"></div>
+
+  <div class="container" id="quizContainer">
+    <div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth();
+    renderNavbar();
+
+    const params = new URLSearchParams(window.location.search);
+    const categoryId = params.get('category_id');
+    const container = document.getElementById('quizContainer');
+
+    const RING_RADIUS = 24;
+    const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+    let sessionId = null;
+    let categoryName = '';
+    let questions = [];
+    let answers = {};
+    let correctness = {}; // question_id -> { correct_option_id, is_correct }
+    let flagged = {}; // question_id -> true
+    let currentIndex = 0;
+    let timeLeft = 0;
+    let totalTime = 0;
+    let timerInterval = null;
+
+    async function startTest() {
+      try {
+        const data = await apiRequest('/sessions', { method: 'POST', body: { category_id: Number(categoryId) } });
+        sessionId = data.session_id;
+        questions = data.questions;
+        categoryName = data.category.name;
+        timeLeft = data.category.time_limit_seconds;
+        totalTime = timeLeft;
+        renderShell();
+        renderQuestion();
+        startTimer();
+      } catch (err) {
+        container.innerHTML = `<p class="error-msg">${err.message}</p>`;
+      }
+    }
+
+    function startTimer() {
+      updateTimerDisplay();
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerDisplay();
+        if (timeLeft <= 0) {
+          clearInterval(timerInterval);
+          showToast("Vaqt tugadi, test avtomatik yakunlanmoqda", 'error');
+          submitTest();
+        }
+      }, 1000);
+    }
+
+    function updateTimerDisplay() {
+      const wrap = document.getElementById('timerRingWrap');
+      const textEl = document.getElementById('timerRingText');
+      const fg = document.getElementById('timerRingFg');
+      if (!wrap) return;
+
+      const m = Math.floor(Math.max(timeLeft, 0) / 60).toString().padStart(2, '0');
+      const s = (Math.max(timeLeft, 0) % 60).toString().padStart(2, '0');
+      textEl.textContent = `${m}:${s}`;
+
+      const fraction = totalTime > 0 ? Math.max(timeLeft, 0) / totalTime : 0;
+      fg.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
+      fg.style.strokeDashoffset = `${RING_CIRCUMFERENCE * (1 - fraction)}`;
+
+      wrap.classList.toggle('warning', timeLeft <= 30);
+    }
+
+    function renderShell() {
+      container.innerHTML = `
+        <div class="test-topbar">
+          <div class="ttb-left">
+            <span class="ttb-title">${categoryName} (${questions.length} ta)</span>
+            <div class="timer-ring-wrap" id="timerRingWrap">
+              <svg viewBox="0 0 54 54">
+                <circle class="timer-ring-bg" cx="27" cy="27" r="${RING_RADIUS}"></circle>
+                <circle class="timer-ring-fg" id="timerRingFg" cx="27" cy="27" r="${RING_RADIUS}"></circle>
+              </svg>
+              <div class="timer-ring-text" id="timerRingText">--:--</div>
+            </div>
+          </div>
+          <div class="ttb-right">
+            <button class="flag-btn" id="flagBtn" title="Belgilash">🚩</button>
+            <button class="icon-btn" id="jumpUnansweredBtn" title="Keyingi javobsiz savol">⏭</button>
+            <button class="pill-btn finish" id="finishBtn">Yakunlash</button>
+            <button class="pill-btn exit" id="exitBtn">Chiqish</button>
+          </div>
+        </div>
+
+        <div class="question-nav-pills" id="navPills"></div>
+
+        <div class="single-question-card">
+          <div class="qnum-label" id="qNumLabel"></div>
+          <div class="card question-block" id="questionCard"></div>
+        </div>
+
+        <div class="bottom-navbar">
+          <div class="bn-inner">
+            <button class="btn secondary" id="prevBtn">← Oldingi</button>
+            <span class="bn-position" id="bnPosition"></span>
+            <button class="btn" id="nextBtn">Keyingi →</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('flagBtn').addEventListener('click', toggleFlag);
+      document.getElementById('jumpUnansweredBtn').addEventListener('click', jumpToNextUnanswered);
+      document.getElementById('finishBtn').addEventListener('click', handleFinish);
+      document.getElementById('exitBtn').addEventListener('click', handleExit);
+      document.getElementById('prevBtn').addEventListener('click', () => goTo(currentIndex - 1));
+      document.getElementById('nextBtn').addEventListener('click', () => goTo(currentIndex + 1));
+    }
+
+    function toggleFlag() {
+      const q = questions[currentIndex];
+      flagged[q.id] = !flagged[q.id];
+      document.getElementById('flagBtn').classList.toggle('active', !!flagged[q.id]);
+      renderNavPills();
+    }
+
+    function renderNavPills() {
+      const wrap = document.getElementById('navPills');
+      wrap.innerHTML = questions.map((q, idx) => {
+        let cls = 'qnav-pill';
+        if (idx === currentIndex) cls += ' current';
+        else if (answers[q.id]) cls += ' answered';
+        if (flagged[q.id]) cls += ' flagged';
+        return `<div class="${cls}" data-idx="${idx}">${idx + 1}</div>`;
+      }).join('');
+      wrap.querySelectorAll('.qnav-pill').forEach(el => {
+        el.addEventListener('click', () => goTo(Number(el.dataset.idx)));
+      });
+    }
+
+    function optionStateClass(q, opt) {
+      const c = correctness[q.id];
+      if (!c) return '';
+      if (opt.id === c.correct_option_id) return 'correct';
+      if (opt.id === Number(answers[q.id]) && !c.is_correct) return 'incorrect';
+      return 'faded';
+    }
+
+    function optionIcon(q, opt) {
+      const c = correctness[q.id];
+      if (!c) return '';
+      if (opt.id === c.correct_option_id) return '✓';
+      if (opt.id === Number(answers[q.id]) && !c.is_correct) return '✕';
+      return '';
+    }
+
+    function renderQuestion() {
+      const q = questions[currentIndex];
+      document.getElementById('qNumLabel').textContent = `Savol ${currentIndex + 1} / ${questions.length}`;
+      document.getElementById('bnPosition').textContent = `${currentIndex + 1} / ${questions.length}`;
+      document.getElementById('prevBtn').disabled = currentIndex === 0;
+      document.getElementById('nextBtn').textContent = currentIndex === questions.length - 1 ? 'Yakunlash →' : 'Keyingi →';
+      document.getElementById('flagBtn').classList.toggle('active', !!flagged[q.id]);
+
+      const isLocked = !!correctness[q.id];
+      const card = document.getElementById('questionCard');
+      card.innerHTML = `
+        <h3>${q.text}</h3>
+        ${q.image_url ? `<img src="${q.image_url}" alt="Savol rasmi" class="question-image" />` : ''}
+        <div class="option-list" id="optionList">
+          ${q.options.map(opt => {
+            const stateCls = optionStateClass(q, opt);
+            const selectedCls = !isLocked && answers[q.id] == opt.id ? 'selected' : '';
+            return `
+              <div class="option-item ${stateCls} ${selectedCls} ${isLocked ? 'locked' : ''}" data-option-id="${opt.id}">
+                <span class="option-icon">${optionIcon(q, opt)}</span>
+                <span>${opt.text}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      if (!isLocked) {
+        card.querySelectorAll('.option-item').forEach(item => {
+          item.addEventListener('click', () => selectAnswer(q, Number(item.dataset.optionId)));
+        });
+      }
+
+      renderNavPills();
+    }
+
+    async function selectAnswer(q, optionId) {
+      if (correctness[q.id]) return; // already locked
+      answers[q.id] = optionId;
+
+      // Optimistically mark as selected while we confirm with the server
+      document.querySelectorAll('.option-item').forEach(el => el.classList.remove('selected'));
+      const clicked = document.querySelector(`.option-item[data-option-id="${optionId}"]`);
+      if (clicked) clicked.classList.add('selected');
+
+      try {
+        const result = await apiRequest(`/questions/${q.id}/check-answer`, {
+          method: 'POST',
+          body: { option_id: optionId },
+        });
+        correctness[q.id] = {
+          is_correct: result.is_correct,
+          correct_option_id: result.correct_option ? result.correct_option.id : null,
+        };
+        renderQuestion();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function goTo(idx) {
+      if (idx < 0 || idx >= questions.length) {
+        if (idx >= questions.length) handleFinish();
+        return;
+      }
+      currentIndex = idx;
+      renderQuestion();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function jumpToNextUnanswered() {
+      const idx = questions.findIndex(q => !answers[q.id]);
+      if (idx === -1) {
+        showToast("Barcha savollarga javob berilgan", 'success');
+        return;
+      }
+      goTo(idx);
+    }
+
+    async function handleFinish() {
+      const answeredCount = Object.keys(answers).length;
+      const msg = answeredCount < questions.length
+        ? `Siz ${questions.length - answeredCount} ta savolga javob bermadingiz. Baribir yakunlaysizmi?`
+        : "Testni yakunlashni xohlaysizmi?";
+      const ok = await confirmDialog(msg, { title: 'Testni yakunlash', confirmLabel: 'Ha, yakunlash', danger: false });
+      if (ok) {
+        clearInterval(timerInterval);
+        submitTest();
+      }
+    }
+
+    async function handleExit() {
+      const ok = await confirmDialog("Test bekor qilinadi va natija saqlanmaydi. Chiqishni xohlaysizmi?", { title: 'Testdan chiqish' });
+      if (ok) {
+        clearInterval(timerInterval);
+        window.location.href = 'index.html';
+      }
+    }
+
+    async function submitTest() {
+      const answersPayload = questions.map(q => ({
+        question_id: q.id,
+        option_id: answers[q.id] ? Number(answers[q.id]) : null,
+      }));
+
+      try {
+        const result = await apiRequest(`/sessions/${sessionId}/submit`, {
+          method: 'POST',
+          body: { answers: answersPayload },
+        });
+        renderResult(result);
+      } catch (err) {
+        container.innerHTML = `<p class="error-msg">${err.message}</p>`;
+      }
+    }
+
+    /* ---------- Confetti (lightweight, no dependencies) ---------- */
+    function fireConfetti() {
+      const canvas = document.createElement('canvas');
+      canvas.id = 'confettiCanvas';
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      document.body.appendChild(canvas);
+      const ctx = canvas.getContext('2d');
+
+      const colors = ['#6366f1', '#8b5cf6', '#ec4899', '#f59e0b', '#10b981', '#06b6d4'];
+      const pieces = Array.from({ length: 120 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.5,
+        size: 6 + Math.random() * 6,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        speedY: 2 + Math.random() * 3,
+        speedX: -1.5 + Math.random() * 3,
+        rotation: Math.random() * 360,
+        rotationSpeed: -6 + Math.random() * 12,
+      }));
+
+      let frame = 0;
+      const maxFrames = 220;
+      function animate() {
+        frame++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.speedX;
+          p.y += p.speedY;
+          p.rotation += p.rotationSpeed;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rotation * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+          ctx.restore();
+        });
+        if (frame < maxFrames) {
+          requestAnimationFrame(animate);
+        } else {
+          canvas.remove();
+        }
+      }
+      animate();
+    }
+
+    function renderResult(result) {
+      const color = result.passed ? '#10b981' : '#ef4444';
+      const ringStyle = `background: conic-gradient(${color} ${result.percentage * 3.6}deg, var(--border) 0deg);`;
+
+      container.innerHTML = `
+        <div class="card result-summary">
+          <div class="score-ring" style="${ringStyle}">
+            <div class="ring-inner">
+              <div class="pct">${result.percentage}%</div>
+              <div class="frac">${result.score}/${result.total_questions}</div>
+            </div>
+          </div>
+          <div class="status-pill ${result.passed ? 'passed' : 'failed'}">
+            ${result.passed ? "O'tdingiz! 🎉" : "O'ta olmadingiz"}
+          </div>
+          <p class="subtitle">O'tish balli: ${result.pass_percentage}%</p>
+          <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
+            <a href="index.html" class="btn secondary">Bosh sahifa</a>
+            <a href="test.html?category_id=${categoryId}" class="btn">Qayta urinish</a>
+            <a href="history.html" class="btn secondary">Natijalarni ko'rish</a>
+          </div>
+        </div>
+
+        <h2>Batafsil natijalar</h2>
+        <div id="detailList"></div>
+      `;
+
+      if (result.passed) fireConfetti();
+
+      const detailList = document.getElementById('detailList');
+      detailList.innerHTML = questions.map((q, idx) => {
+        const r = result.results.find(r => r.question_id === q.id);
+        const flagMark = flagged[q.id] ? ' 🚩' : '';
+        return `
+          <div class="card question-block">
+            <h3>${idx + 1}. ${q.text}${flagMark}</h3>
+            ${q.image_url ? `<img src="${q.image_url}" alt="Savol rasmi" class="question-image" />` : ''}
+            <div class="option-list">
+              ${q.options.map(opt => {
+                let cls = 'option-item locked';
+                let icon = '';
+                if (r.correct_option && opt.id === r.correct_option.id) { cls += ' correct'; icon = '✓'; }
+                if (r.selected_option_id === opt.id && !r.is_correct) { cls += ' incorrect'; icon = '✕'; }
+                return `<div class="${cls}"><span class="option-icon">${icon}</span><span>${opt.text}</span></div>`;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    startTest();
+  </script>
+</body>
+</html>

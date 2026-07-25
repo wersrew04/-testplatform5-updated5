@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Natijalarim — TestPlatform</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="navbar" id="navbar"></div>
+
+  <div class="container">
+    <h1>Mening natijalarim</h1>
+    <p class="subtitle">Barcha topshirgan testlaringiz tarixi</p>
+    <div class="card" style="padding:0;">
+      <div class="table-scroll">
+      <table class="history-table" id="historyTable">
+        <thead>
+          <tr>
+            <th>Kategoriya</th>
+            <th>Sana</th>
+            <th>Ball</th>
+            <th>Holat</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="4"><div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth();
+    renderNavbar();
+
+    async function loadHistory() {
+      const tbody = document.querySelector('#historyTable tbody');
+      try {
+        const history = await apiRequest('/history');
+        if (history.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><div class="icon">🗂️</div><p>Hali test topshirmagansiz.</p></div></td></tr>`;
+          return;
+        }
+        tbody.innerHTML = history.map(h => `
+          <tr>
+            <td>${h.category_name}</td>
+            <td>${new Date(h.finished_at).toLocaleString('uz-UZ')}</td>
+            <td>${h.score}/${h.total_questions}</td>
+            <td><span class="badge ${h.passed ? 'passed' : 'failed'}">${h.passed ? "O'tdi" : "O'tmadi"}</span></td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="4" class="error-msg">${err.message}</td></tr>`;
+      }
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>

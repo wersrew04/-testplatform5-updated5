@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Kirish — TestPlatform</title>
+<link rel="stylesheet" href="css/style.css" />
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <div class="navbar" id="navbar"></div>
+
+  <div class="container">
+    <form class="auth-form card" id="loginForm">
+      <h1>Xush kelibsiz 👋</h1>
+      <p class="subtitle-center">Davom etish uchun hisobingizga kiring</p>
+      
+      <div id="tgAlert" style="display:none;margin-bottom:20px;padding:12px;background:var(--primary-light);border:1px dashed var(--primary);border-radius:var(--radius-sm);font-size:13.5px;text-align:center;">
+        Telegram hisobingiz aniqlandi. Tizimga kirganingizda ushbu Telegram profili avtomatik ravishda bog'lanadi.
+      </div>
+
+      <div class="field">
+        <label>Email</label>
+        <input type="email" id="email" required autocomplete="email" />
+      </div>
+      <div class="field">
+        <label>Parol</label>
+        <input type="password" id="password" required autocomplete="current-password" />
+      </div>
+      <button type="submit" class="btn full" id="submitBtn">Kirish</button>
+      <p id="msg"></p>
+      <p style="text-align:center;margin-top:16px;">Akkountingiz yo'qmi? <a href="register.html">Ro'yxatdan o'tish</a></p>
+    </form>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    renderNavbar();
+
+    // Detect Telegram Web App
+    let telegramId = null;
+    const tgUser = getTelegramUser();
+    
+    if (isTelegramWebApp()) {
+      telegramId = tgUser ? String(tgUser.id) : null;
+      document.getElementById('tgAlert').style.display = 'block';
+      
+      // Auto-login attempt
+      (async function attemptTgAutoLogin() {
+        const msg = document.getElementById('msg');
+        const initData = getTelegramInitData();
+        try {
+          msg.className = 'success-msg';
+          msg.textContent = 'Telegram orqali avtomatik kirilmoqda...';
+          const data = await apiRequest('/auth/telegram-login', { method: 'POST', body: { initData } });
+          setSession(data.token, data.user);
+          showToast("Telegram orqali kirildi!", 'success');
+          setTimeout(() => { window.location.href = 'index.html'; }, 1000);
+        } catch (err) {
+          // If 404, the user exists but is not linked, or needs to create an account
+          msg.className = '';
+          msg.textContent = '';
+          console.log("Telegram auto-login failed, normal login required to link account.", err.message);
+        }
+      })();
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const msg = document.getElementById('msg');
+      const btn = document.getElementById('submitBtn');
+      msg.className = '';
+      msg.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Tekshirilmoqda...';
+
+      try {
+        const data = await apiRequest('/auth/login', { 
+          method: 'POST', 
+          body: { email, password, telegram_id: telegramId } 
+        });
+        setSession(data.token, data.user);
+        showToast("Tizimga muvaffaqiyatli kirildi!", 'success');
+        setTimeout(() => { window.location.href = 'index.html'; }, 1000);
+      } catch (err) {
+        msg.className = 'error-msg';
+        msg.textContent = err.message;
+        btn.disabled = false;
+        btn.textContent = 'Kirish';
+      }
+    });
+  </script>
+</body>
+</html>

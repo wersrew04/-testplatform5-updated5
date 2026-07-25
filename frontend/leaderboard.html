@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reyting — TestPlatform</title>
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="navbar" id="navbar"></div>
+
+  <div class="container">
+    <h1>Eng yaxshi natijalar reytingi</h1>
+    <p class="subtitle">Kamida bitta test topshirgan foydalanuvchilar o'rtacha natijasi bo'yicha saralangan.</p>
+
+    <div class="card" style="padding:0;">
+      <div class="table-scroll">
+      <table class="history-table" id="leaderboardTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Foydalanuvchi</th>
+            <th>Testlar</th>
+            <th>O'tgan</th>
+            <th>O'rtacha foiz</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td colspan="5"><div class="spinner-row"><div class="spinner"></div> Yuklanmoqda...</div></td></tr>
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    requireAuth();
+    renderNavbar();
+
+    const MEDALS = ['🥇', '🥈', '🥉'];
+    const TIER_TAG = {
+      pro: '<span class="badge passed" style="font-size:11px;padding:3px 10px;">⭐ PRO</span>',
+      vip: '<span class="badge vip-tier" style="font-size:11px;padding:3px 10px;">💎 VIP</span>',
+    };
+
+    async function loadLeaderboard() {
+      const tbody = document.querySelector('#leaderboardTable tbody');
+      try {
+        const rows = await apiRequest('/leaderboard');
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><div class="icon">🏆</div><p>Hali hech kim test topshirmagan.</p></div></td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((r, idx) => `
+          <tr>
+            <td style="font-weight:700;">${MEDALS[idx] || (idx + 1)}</td>
+            <td>${r.full_name} ${TIER_TAG[r.status] || ''}</td>
+            <td>${r.total_tests}</td>
+            <td>${r.total_passed}</td>
+            <td>${r.avg_percentage}%</td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5" class="error-msg">${err.message}</td></tr>`;
+      }
+    }
+
+    loadLeaderboard();
+  </script>
+</body>
+</html>
